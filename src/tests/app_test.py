@@ -47,14 +47,33 @@ class TestWarehouseWebApp(unittest.TestCase):
         self.assertIn(b"positive, finite capacity", response.data)
         self.assertIn(b"No warehouses yet.", response.data)
 
-    def test_invalid_stock_amount_is_rejected_without_changing_balance(self):
+    def test_invalid_addition_shows_error_without_changing_balance(self):
         self.client.post(
             "/warehouses", data={"name": "Tools", "capacity": "12"}
         )
         response = self.client.post(
-            "/warehouses/1/add", data={"amount": "-2"}
+            "/warehouses/1/add", data={"amount": "invalid"}
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertIn(b"nonnegative, finite amount", response.data)
+        self.assertIn(
+            b"Cannot add items: enter a nonnegative, finite amount.",
+            response.data,
+        )
         self.assertIn(b"Balance: 0.0 / 12.0", response.data)
+
+    def test_over_capacity_addition_is_rejected_without_changing_balance(self):
+        self.client.post(
+            "/warehouses", data={"name": "Tools", "capacity": "12"}
+        )
+        self.client.post("/warehouses/1/add", data={"amount": "8"})
+
+        response = self.client.post(
+            "/warehouses/1/add", data={"amount": "5"}
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(
+            b"Cannot add 5 items: only 4 capacity remains.", response.data
+        )
+        self.assertIn(b"Balance: 8.0 / 12.0", response.data)

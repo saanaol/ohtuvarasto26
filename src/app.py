@@ -66,13 +66,36 @@ def update_stock(warehouse_id, action):
 
     amount = _number_from_form(request.form.get("amount"))
     if amount is None or amount < 0:
-        return _render_index(
-            error="Enter a nonnegative, finite amount.", status=400
-        )
+        return _invalid_stock_response(action)
 
+    return _apply_stock_change(warehouse, action, amount)
+
+
+def _apply_stock_change(warehouse, action, amount):
     inventory = warehouse["inventory"]
+    if action == "add":
+        error = _addition_error(amount, inventory)
+        if error:
+            return _render_index(error=error, status=400)
     _change_stock(inventory, action, amount)
     return redirect(url_for("index"))
+
+
+def _invalid_stock_response(action):
+    message = "Enter a nonnegative, finite amount."
+    if action == "add":
+        message = "Cannot add items: enter a nonnegative, finite amount."
+    return _render_index(error=message, status=400)
+
+
+def _addition_error(amount, inventory):
+    remaining = inventory.paljonko_mahtuu()
+    if amount > remaining:
+        return (
+            f"Cannot add {amount:g} items: only "
+            f"{remaining:g} capacity remains."
+        )
+    return None
 
 
 def _change_stock(inventory, action, amount):
